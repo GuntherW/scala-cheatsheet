@@ -89,7 +89,7 @@ object Version {
   val cucumberScala         = "9.3.0"
   val junit                 = "6.1.3"
   val junitJupiterInterface = "0.20.0"
-  val mockito               = "5.24.0"
+  val mockito               = "5.25.0"
   val munit                 = "1.3.6"
   val munitScalaCheck       = "1.3.1"
   val scalaCheck            = "1.20.0"
