@@ -1,5 +1,5 @@
 //> using platform "native"
-//> using nativeVersion "0.5.12"
+//> using nativeVersion "0.5.13"
 //> using nativeMode "release-fast"
 //> using nativeGc "immix"
 //> using dep "com.softwaremill.sttp.client4::core_native0.5:4.1.3"
@@ -51,7 +51,7 @@ def handleEvent(body: String): String =
       |  "statusCode": 200,
       |  "headers": {
       |    "Content-Type": "application/json",
-      |    "X-Powered-By": "Scala 3.3.8 / Scala Native 0.5.12 / sttp"
+      |    "X-Powered-By": "Scala 3.3.8 / Scala Native 0.5.13 / sttp"
       |  },
       |  "body": "{\\"message\\":\\"Hello, $name! You called: $path\\",\\"path\\":\\"$path\\",\\"name\\":\\"$name\\"}"
       |}""".stripMargin
