@@ -30,7 +30,7 @@ object Version {
   val jwtHttp4s               = "2.0.15"
   val jwtScala                = "11.0.4"
   val jsonSchemaValidator     = "3.0.9"
-  val jsoniter                = "2.43.0"
+  val jsoniter                = "2.45.0"
   val kafka                   = "4.4.0"
   val kyo                     = "0.19.0"
   val logback                 = "1.6.8"
