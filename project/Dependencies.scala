@@ -38,7 +38,7 @@ object Version {
   val macwire                 = "2.6.7"
   val magnolia                = "1.3.24"
   val magnum                  = "2.0.0"
-  val mongo                   = "5.15.0"
+  val mongo                   = "5.16.0"
   val metricsCore             = "4.2.40"
   val monocle                 = "3.3.0"
   val neotype                 = "0.7.2"
