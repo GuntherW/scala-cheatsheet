@@ -45,7 +45,7 @@ object Version {
   val oak                     = "2.8.0"
   val openTelemetry           = "1.68.0"
   val osLib                   = "0.11.10"
-  val ox                      = "1.1.1"
+  val ox                      = "1.1.2"
   val pekko                   = "2.0.0"
   val parserCombinators       = "2.5.0"
   val proteus                 = "0.8.0"
