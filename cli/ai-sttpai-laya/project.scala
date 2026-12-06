@@ -1,1 +1,1 @@
-//> using dep com.softwaremill.sttp.ai::jev:0.12.0
+//> using dep com.softwaremill.sttp.ai::jev:0.12.1

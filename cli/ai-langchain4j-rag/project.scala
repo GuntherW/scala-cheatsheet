@@ -10,14 +10,14 @@
 //> using javaOpt --enable-native-access=ALL-UNNAMED
 //> using dep org.slf4j:slf4j-nop:2.0.20
 
-//> using dep dev.langchain4j:langchain4j:1.23.0
-//> using dep dev.langchain4j:langchain4j-anthropic:1.23.0
+//> using dep dev.langchain4j:langchain4j:1.24.1
+//> using dep dev.langchain4j:langchain4j-anthropic:1.24.1
 //> using dep dev.langchain4j:langchain4j-document-parser-apache-pdfbox:1.21.0-beta31
 //> using dep dev.langchain4j:langchain4j-embeddings-all-minilm-l6-v2:1.21.0-beta31
 //> using dep dev.langchain4j:langchain4j-pgvector:1.21.0-beta31
 //> using dep org.apache.pdfbox:pdfbox:3.0.8
 //> using dep io.opentelemetry:opentelemetry-sdk:1.68.0
 //> using dep io.opentelemetry:opentelemetry-exporter-otlp:1.68.0
-//> using dep org.postgresql:postgresql:42.7.14
+//> using dep org.postgresql:postgresql:42.7.15
 //> using dep com.lihaoyi::os-lib::0.11.8
 //> using test.dep org.scalameta::munit::1.3.6
