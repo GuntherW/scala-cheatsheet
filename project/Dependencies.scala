@@ -73,7 +73,7 @@ object Version {
   val xstream                 = "1.4.21"
   val xml                     = "2.5.0"
   val zio                     = "2.1.27"
-  val zioBlocks               = "0.0.56"
+  val zioBlocks               = "0.0.57"
   val zioJson                 = "1.1.3"
   val zioKafka                = "4.2.0"
   val zioHttp                 = "3.12.0"
