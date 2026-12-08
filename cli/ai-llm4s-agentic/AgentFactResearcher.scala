@@ -22,7 +22,7 @@ object AgentFactResearcher extends Agent(
       tools = Seq(
         DuckDuckGoSearchTool
           .create(DuckDuckGoSearchToolConfig(apiUrl = "https://api.duckduckgo.com"))
-          .fold(error => throw new RuntimeException(s"duckduckgo_search konnte nicht gebaut werden: ${error.formatted}"), identity),
+          .orThrow("duckduckgo_search konnte nicht gebaut werden"),
       ),
     ):
 

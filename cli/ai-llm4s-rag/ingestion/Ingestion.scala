@@ -1,25 +1,19 @@
 package rag.ingestion
 
 import rag.{PgConfig, RagFactory}
-import rag.observability.Observability
 
+import org.llm4s.rag.loader.{DirectoryLoader, LoadStats}
+import org.llm4s.trace.Tracing
 import org.llm4s.types.Result
 
 object Ingestion:
 
-  def run(docsDir: os.Path, obs: Observability): Result[Int] =
-    val pdfFiles = os.list(docsDir).filter(_.ext == "pdf").sorted
-    require(pdfFiles.nonEmpty, s"Keine PDFs in $docsDir gefunden - zuerst 'generate-docs' ausführen.")
-
+  def run(docsDir: os.Path, tracer: Tracing): Result[LoadStats] =
     for
-      rag    <- RagFactory.build(obs)
-      _      <- rag.clear()
-      counts <- pdfFiles.foldLeft[Result[Int]](Right(0)) { (acc, path) =>
-        for
-          total <- acc
-          n     <- rag.ingest(path.toNIO)
-          _      = println(s"[Ingestion] ${path.last}: $n Chunks")
-        yield total + n
-      }
-      _ = println(s"[Ingestion] ${pdfFiles.size} PDFs, $counts Chunks in Tabelle '${PgConfig.table}' geschrieben.")
-    yield counts
+      rag   <- RagFactory.build(tracer)
+      _     <- rag.clear()
+      stats <- rag.ingest(DirectoryLoader.pdf(docsDir.toString))
+      _      = println(s"[Ingestion] ${stats.successful}/${stats.totalAttempted} PDFs in Tabelle '${PgConfig.table}' geschrieben, ${stats.failed} fehlgeschlagen.")
+      _      = stats.errors.foreach((source, error) => println(s"[Ingestion] Fehler bei $source: ${error.formatted}"))
+      _      = if stats.totalAttempted == 0 then println(s"[Ingestion] Keine PDFs in $docsDir gefunden - zuerst 'generate-docs' ausführen.")
+    yield stats

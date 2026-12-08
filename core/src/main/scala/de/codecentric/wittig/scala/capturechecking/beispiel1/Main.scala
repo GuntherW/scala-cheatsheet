@@ -5,12 +5,11 @@ import language.experimental.captureChecking
  * https://tanishiking.github.io/posts/introduction-to-scala-3s-capture-checking-and-separation-checking/
  */
 class Counter:
-  def inc(): Counter = {
+  def inc(): Counter = 
     println("inc called")
     this
-  }
 
-@main def main(): Unit = {
+@main def main(): Unit = 
 
   val c1: Counter^ = Counter()
   val c2: Counter^ = Counter()
@@ -21,4 +20,3 @@ class Counter:
 //    () => c2.inc() // (c2: Counter^) cannot be referenced here
 
   increment()
-}

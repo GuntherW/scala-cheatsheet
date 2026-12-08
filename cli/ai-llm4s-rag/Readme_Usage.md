@@ -10,7 +10,7 @@
 | + Traces in OpenObserve ansehen | `openobserve`       | `OTEL_AUTHORIZATION` in `.env`     |
 
 Ohne laufenden `openobserve`-Container funktioniert die Anwendung trotzdem; der Trace-Export schlägt dann still im
-Hintergrund fehl (oder mit `RAG_OBS_OTEL=false` komplett abschalten).
+Hintergrund fehl (oder mit `TRACING_MODE=noop` komplett abschalten).
 
 ## 2. Einmalige Vorbereitung
 
@@ -82,8 +82,8 @@ Weitere Beispielfragen: *"Wer hält den Marathon-Weltrekord der Frauen und wo wu
 **nicht** in den PDFs steht (*"Wie hoch ist der Mount Everest?"*): das Modell soll dann ehrlich antworten, dass es aus
 den Auszügen nicht hervorgeht.
 
-Beim Start meldet die Anwendung den Trace-Status: `[Observability] OpenTelemetry -> OpenObserve: an`.
-Abschalten: `RAG_OBS_OTEL=false scala-cli run . -- ask "..."`.
+Beim Start meldet die Anwendung den Trace-Status: `[Observability] Tracer: OpenTelemetryTracing`.
+Abschalten: `TRACING_MODE=noop scala-cli run . -- ask "..."`.
 
 ## 5. Zugriff: Wo sehe ich was?
 
@@ -100,7 +100,7 @@ Abschalten: `RAG_OBS_OTEL=false scala-cli run . -- ask "..."`.
    (Anzahl Chunks),
    `Token Usage - rag-answer` (Prompt-/Completion-Tokens) und `RAG answer` (Gesamtdauer). Sie sind **nicht verbunden**:
    jeder Span ist ein eigener
-   Trace (llm4s 0.4.1 setzte keinen Parent, mit 0.5.1 nicht neu geprüft; siehe Readme_Architecture.md). Die echte Dauer steht im Attribut
+   Trace (llm4s 0.4.1 setzte keinen Parent, mit 1.0.0 nicht neu geprüft; siehe Readme_Architecture.md). Die echte Dauer steht im Attribut
    `duration_ms`, nicht im Span selbst.
    Zeile anklicken für Details und `gen_ai_*`-Attribute (Modell, Tokens, Kosten).
 
@@ -129,7 +129,7 @@ Spalten: `id`, `embedding`, `embedding_dim`, `content`, `metadata`, `created_at`
 | `connection refused` zu `localhost:5434`                       | `postgres-rag` läuft nicht -> `docker compose up -d postgres-rag`                             |
 | `Missing OpenAI API key` / `apiKey`                            | `ANTHROPIC_API_KEY` nicht gesetzt (`.env` laden / `direnv allow`)                             |
 | OpenObserve bleibt leer                                        | `OTEL_AUTHORIZATION` fehlt/falsch, Container nicht gestartet oder Zeitraum in der UI zu klein |
-| Log zeigt Verbindungsfehler zu `localhost:5081`                | `openobserve` läuft nicht -> starten (Abschnitt 3) oder `RAG_OBS_OTEL=false`                  |
+| Log zeigt Verbindungsfehler zu `localhost:5081`                | `openobserve` läuft nicht -> starten (Abschnitt 3) oder `TRACING_MODE=noop`                  |
 | `openobserve` startet ständig neu                              | Root-Passwort zu schwach in `docker/.env.observability`                                       |
 | `docker compose ... up -d` startet plötzlich Kafka, Mongo, ... | Service-Namen vergessen (siehe Abschnitt 3)                                                   |
 | Warnung `variable is not set` beim Compose-Aufruf              | `--env-file .env --env-file .env.observability` fehlt                                         |

@@ -1,32 +1,29 @@
 package rag.observability
 
-import org.llm4s.llmconnect.config.TracingSettings
-import org.llm4s.trace.{Tracing, TracingMode}
+import org.llm4s.config.Llm4sConfig
+import org.llm4s.trace.Tracing
+import org.llm4s.types.Result
 
 import com.typesafe.config.{Config, ConfigFactory}
 
-/** Zentrale Verdrahtung der Observability: Traces gehen per OpenTelemetry (OTLP/gRPC) an OpenObserve.
+/** Baut den Tracer vollständig aus der Konfiguration (`llm4s.tracing` in `resources/application.conf`).
   *
   * {{{
-  *   RAG (withTracing) --> OtelSink --> OTLP/gRPC :5081 --> OpenObserve  http://localhost:5080
-  *        ^
-  *        +-- RagTracing meldet nach der Antwort zusätzlich LLM-Tokens und Gesamtdauer nach
+  *   RAG (withTracing) --> OpenTelemetryTracing --> OTLP/gRPC :5081 --> OpenObserve  http://localhost:5080
   * }}}
   *
-  * Schalter: `rag.observability.enable.otel` (Env `RAG_OBS_OTEL`, Standard an). Ist er aus, läuft ein NoOp-Tracer.
+  * `RAG` meldet mit `withTracing` jeden LLM-/Embedding-Call und die Stages jeder Query (Embedding, Suche, Antwort) selbst. Der Exporter sendet gebündelt (Batch): erst `Tracing.close()` sendet den Rest -
+  * sonst gehen bei kurzen CLI-Läufen Spans verloren.
+  *
+  * Schalter: `TRACING_MODE` (`opentelemetry` = Standard, `noop` = aus). OpenObserve erwartet am gRPC-Port (5081) Basic-Auth (`OTEL_AUTHORIZATION`) sowie die Header `organization` und `stream-name`. Jeder
+  * OTLP-fähige Dienst (Jaeger, SigNoz, Tempo, ...) könnte hier stehen, nur Endpoint und Header ändern sich. Ansehen: http://localhost:5080 (Login: OPENOBSERVE_ROOT_EMAIL / _PASSWORD aus
+  * docker/.env.observability) -> Traces.
   */
-final case class Observability(tracer: Tracing, otelActive: Boolean):
-
-  /** Der OTel-Exporter sendet gebündelt (Batch) - erst `shutdown` sendet den Rest, sonst gehen bei kurzen CLI-Läufen Spans verloren. */
-  def shutdown(): Unit = tracer.shutdown()
-
 object Observability:
 
-  def build(config: Config = ConfigFactory.load()): Observability =
-    val obs = config.getConfig("rag.observability")
-
-    if obs.getBoolean("enable.otel") then Observability(OtelSink.create(otelSettings(obs.getConfig("otel"))), otelActive = true)
-    else Observability(Tracing.create(TracingSettings(TracingMode.NoOp)), otelActive = false)
-
-  private def otelSettings(c: Config): OtelSink.Settings =
-    OtelSink.Settings(c.getString("serviceName"), c.getString("endpoint"), c.getString("authorization"), c.getString("organization"), c.getString("stream"))
+  def build(config: Config = ConfigFactory.load()): Result[Tracing] =
+    for
+      settings <- Llm4sConfig.from(config)
+      tracing  <- settings.tracing()
+      tracer   <- Tracing.fromSettings(tracing)
+    yield tracer

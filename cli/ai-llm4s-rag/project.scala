@@ -1,7 +1,7 @@
 //> using scala 3.10.0
 //> using jvm 27
 
-//> using dep org.llm4s::llm4s-core:0.5.1
+//> using dep org.llm4s::llm4s-core:1.0.0
 //> using dep org.llm4s::llm4s-rag:1.0.0
 //> using dep org.llm4s::llm4s-anthropic:1.0.0
 //> using dep org.llm4s::llm4s-openai:1.0.0

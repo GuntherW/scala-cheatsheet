@@ -42,9 +42,9 @@ ai-rag-llm4s/
 ├── resources/application.conf # Provider (Chat) + Embeddings -> Requesty
 ├── logback.xml
 ├── PgConfig.scala             # Postgres-Verbindung (sys.env mit Dev-Defaults)
-├── RagFactory.scala           # baut LLM-Client + RAG aus Config (hängt Observability ein)
+├── RagFactory.scala           # baut LLM-Client + RAG aus Config (hängt den Tracer ein)
 ├── ErrorReport.scala          # llm4s-Fehler nach Art einordnen (Rate-Limit, Timeout, Netzwerk, Auth, ...)
-├── observability/             # OpenTelemetry-Tracing nach OpenObserve (siehe Abschnitt Observability)
+├── observability/             # Tracer aus der Config (OpenTelemetry nach OpenObserve, siehe Abschnitt Observability)
 ├── ingestion/                 # SampleDocs, GenerateSampleDocs, Ingestion
 ├── query/RagAssistant.scala   # Frage beantworten
 ├── Main.scala                 # generate-docs | ingest | ask
@@ -55,37 +55,30 @@ ai-rag-llm4s/
 
 ## Observability
 
-Traces gehen per **OpenTelemetry (OTLP/gRPC)** an **OpenObserve**. Der Code liegt in `observability/`:
+Traces gehen per **OpenTelemetry (OTLP/gRPC)** an **OpenObserve**. Der Tracer wird komplett aus der Konfiguration gebaut
+(`llm4s.tracing` in `resources/application.conf`, Backend `llm4s-observability-otel`); `observability/Observability.scala` ist nur noch
+`Llm4sConfig` -> `Tracing.fromSettings`:
 
 ```
-  RAG (RAGConfig.withTracing) --> OtelSink --> OTLP/gRPC :5081 --> OpenObserve  http://localhost:5080
-        ^
-        +-- RagTracing: meldet nach der Antwort zusätzlich LLM-Tokens und Gesamtdauer nach
+  RAG (RAGConfig.withTracing) --> OpenTelemetryTracing --> OTLP/gRPC :5081 --> OpenObserve  http://localhost:5080
 ```
 
-| Datei                              | Aufgabe                                                                                        |
-|------------------------------------|------------------------------------------------------------------------------------------------|
-| `observability/Observability.scala` | Verdrahtung: baut den Tracer aus der Config, `shutdown()` flusht den Batch-Exporter            |
-| `observability/OtelSink.scala`     | `OpenTelemetryTracing` (llm4s) mit Endpoint, Basic-Auth-Header und Stream-Header für OpenObserve |
-| `observability/RagTracing.scala`   | ergänzende Events, die `RAG` in llm4s 0.5.1 nicht selbst meldet                                |
+Schalter: `TRACING_MODE` (`opentelemetry` = Standard, `noop` = aus). Start, Logins und Ansicht der Traces: [Readme_Usage.md](Readme_Usage.md).
 
-Schalter: `rag.observability.enable.otel` (Env `RAG_OBS_OTEL`, Standard an; `false` = NoOp-Tracer). Start, Logins und Ansicht der
-Traces: [Readme_Usage.md](Readme_Usage.md).
+### Was llm4s meldet (laut Doku 1.0.0, mit 1.0.0 gegen OpenObserve nicht geprüft)
 
-### Was llm4s meldet - und was nicht (beobachtet mit 0.4.1, mit 0.5.1 nicht neu geprüft)
-
-- `RAG` (mit `withTracing`) meldet **nur die Embedding-Nutzung**. Der LLM-Call der Antwort und die Gesamtdauer fehlen. Deshalb meldet
-  `RagTracing` nach `queryWithAnswer` Retrieval (Anzahl Chunks), Token-Nutzung und RAG-Dauer manuell an denselben Tracer.
+- `RAG` (mit `withTracing`) meldet seit 0.7.0 **jeden LLM-Call** und die Stages jeder Query (Embedding, Suche, Antwort) selbst; Tokens und Dauer stehen
+  außerdem in `RAGAnswerResult.metrics`. Die frühere manuelle Nachmeldung (`RagTracing`) entfällt deshalb.
 - Der OTel-Exporter von llm4s (0.4.1) startete für **jedes Event einen eigenen Span** ohne Parent und ohne gemeinsame `trace_id`: Ein `ask` ergibt
   in OpenObserve vier getrennte Traces mit Dauern von wenigen Millisekunden (die echte Dauer steht nur im Attribut `duration_ms`).
   Das ist eine Einschränkung von llm4s (auch in `main`), kein Konfigurationsfehler.
 - Der Exporter exportiert **nur Traces** (`OtlpGrpcSpanExporter`), keine Metriken und keine Logs.
-- **Beenden:** Der Exporter sendet gebündelt; ohne `Observability.shutdown()` (in `Main` per `finally`) gingen bei einem kurzen CLI-Lauf
+- **Beenden:** Der Exporter sendet gebündelt; ohne `tracer.close()` (in `Main` per `finally`) gingen bei einem kurzen CLI-Lauf
   Spans verloren.
 
-## Stolpersteine (llm4s 0.5.1)
+## Stolpersteine (llm4s 1.0.0; ältere Befunde sind als solche markiert)
 
-1. **Der `requesty`-Provider funktionierte (0.4.1) nicht mit dem EU-Router, mit 0.5.1 nicht neu geprüft:** In 0.4.1 nutzte er das Azure-OpenAI-SDK; bei
+1. **Der `requesty`-Provider funktionierte (0.4.1) nicht mit dem EU-Router, mit 1.0.0 nicht neu geprüft:** In 0.4.1 nutzte er das Azure-OpenAI-SDK; bei
    einer eigenen `baseUrl` ruft das einen Azure-Pfad auf -> `404 page not found`. Lösung: `provider = "anthropic"` mit
    `baseUrl = "https://router.eu.requesty.ai"` (ohne `/v1`, das SDK hängt `/v1/messages` selbst an).
 2. **Embeddings-`baseUrl` ohne `/v1`:** Der OpenAI-Embedding-Provider hängt `/v1/embeddings` selbst an.
@@ -103,4 +96,7 @@ Traces: [Readme_Usage.md](Readme_Usage.md).
    Container in einer Restart-Schleife (Fehler steht nur tief im Log: `ZO_ROOT_USER_PASSWORD is too weak`).
 9. **OpenObserve-OTLP:** gRPC-Port `5081` mit Basic-Auth im Header `authorization` sowie `organization` und `stream-name` - der OTel-Tracer von
    llm4s (`OpenTelemetryConfig.headers`) reicht diese Header durch. Die Stream-Statistik in der API hängt dem Eingang etwas hinterher.
-10. **Scala-Kommentare:** `/*` innerhalb eines Kommentars (z. B. ein Pfad mit `*.jsonl`) öffnet einen verschachtelten Kommentar -> `unclosed comment`.
+10. **`client.validate()` passt nicht zum Requesty-Router (1.0.0):** `validate()` prüft seit 1.0 den Provider (`GET /v1/models/<model>`). Der Router
+    antwortet für `vertex/claude-sonnet-5-5@eu` mit 404 (nachgemessen) -> `ServiceError ... 404 page not found`. `RagFactory` ruft `validate()`
+    deshalb nicht mehr auf; eine falsche Konfiguration fällt beim ersten echten Aufruf auf.
+11. **Scala-Kommentare:** `/*` innerhalb eines Kommentars (z. B. ein Pfad mit `*.jsonl`) öffnet einen verschachtelten Kommentar -> `unclosed comment`.

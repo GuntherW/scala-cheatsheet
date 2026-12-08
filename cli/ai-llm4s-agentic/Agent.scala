@@ -6,38 +6,41 @@ import org.llm4s.toolapi.{ToolFunction, ToolRegistry}
 
 /** Basisklasse für alle Agenten: Rolle (System-Prompt) + Tools. llm4s' `Agent` übernimmt den Tool-Use-Loop (führt die Tool-Handler selbst aus und iteriert, bis das Modell ohne Tool-Aufruf antwortet).
   *
-  * llm4s 0.5.1: Der Agent wird nicht mehr per `new Agent(client)` konstruiert, sondern mit `Agent.builder(id, client)` gebaut. System-Prompt, Tools, `maxSteps` und `CompletionOptions` sind
-  * Builder-Einstellungen (nicht mehr Argumente von `run`).
+  * System-Prompt, Tools, `maxSteps` und `CompletionOptions` sind Builder-Einstellungen von `Agent.builder(id, client)` (nicht Argumente von `run`).
   */
 abstract class Agent(
   name: String,
   systemPrompt: String,
-  tools: Seq[ToolFunction[?, ?]] = Nil,
+  tools: Seq[ToolFunction[?]] = Nil,
   maxSteps: Int = 10,
   maxTokens: Int = 2000,
 ):
 
   private val llm4sAgent: Llm4sAgent =
-    Llm4sAgent
-      .builder(id = name, client = Llm.client)
-      .withSystemPrompt(systemPrompt)
-      .withTools(new ToolRegistry(tools))
-      .withMaxSteps(maxSteps)
-      .withCompletionOptions(CompletionOptions(maxTokens = Some(maxTokens)))
-      .build()
-      .fold(error => throw new RuntimeException(s"[$name] Agent konnte nicht gebaut werden: ${error.formatted}"), identity)
+    ToolRegistry
+      .of(tools)
+      .flatMap(registry =>
+        Llm4sAgent
+          .builder(id = name, client = Llm.client)
+          .withSystemPrompt(systemPrompt)
+          .withTools(registry)
+          .withMaxSteps(maxSteps)
+          .withCompletionOptions(CompletionOptions(maxTokens = Some(maxTokens)))
+          .build(),
+      )
+      .orThrow(s"[$name] Agent konnte nicht gebaut werden")
 
   protected def run(userMessage: String): String =
     println(s"[$name] Start")
-    val result = llm4sAgent
-      .run(userMessage)
-      .fold(error => throw new RuntimeException(s"[$name] LLM-Fehler: ${error.formatted}"), identity)
+    val result = llm4sAgent.run(userMessage).orThrow(s"[$name] LLM-Fehler")
+
+    val toolCalls = result.messages.collect { case a: AssistantMessage => a }.flatMap(_.toolCalls.map(_.name))
+    println(s"[$name] Fertig. Tool-Aufrufe: ${toolCalls.mkString(", ")}")
 
     result.status match
-      case AgentStatus.Blocked(guardrail, reason) => throw new RuntimeException(s"[$name] Agent durch Guardrail '$guardrail' blockiert: $reason")
-      case _                                      =>
-        val assistant = result.messages.collect { case a: AssistantMessage => a }
-        println(s"[$name] Fertig. Tool-Aufrufe: ${assistant.flatMap(_.toolCalls.map(_.name)).mkString(", ")}")
-        assistant.reverseIterator
-          .collectFirst { case a if a.toolCalls.isEmpty && a.content.nonEmpty => a.content }
-          .getOrElse(throw new RuntimeException(s"[$name] Keine finale Antwort erhalten."))
+      case AgentStatus.Completed(answer)       => answer
+      case AgentStatus.Truncated(partial)      =>
+        println(s"[$name] WARNUNG: Antwort am Token-Limit abgeschnitten (maxTokens = $maxTokens).")
+        partial
+      case AgentStatus.Blocked(guardrail, why) => throw RuntimeException(s"[$name] Agent durch Guardrail '$guardrail' blockiert: ${why.getOrElse("-")}")
+      case other                               => throw RuntimeException(s"[$name] Keine finale Antwort erhalten (Status: $other).")
