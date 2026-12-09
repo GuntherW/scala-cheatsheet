@@ -5,9 +5,10 @@ import org.http4s.*
 import org.http4s.dsl.io.*
 import org.http4s.ember.server.*
 import com.comcast.ip4s.*
+import cats.data.{Kleisli, OptionT}
 import cats.implicits.*
-import dev.profunktor.auth.*
-import dev.profunktor.auth.jwt.*
+import org.http4s.headers.Authorization
+import org.http4s.server.AuthMiddleware
 import pdi.jwt.*
 import java.time.Instant
 import io.circe.*
@@ -26,14 +27,20 @@ object Jwt extends IOApp:
   private val token    = JwtCirce.encode(claim, key, algo)
   private val database = Map("John" -> AuthUser(123, "JohnDoe"))
 
-  private val authenticate: JwtToken => JwtClaim => IO[Option[AuthUser]] =
-    (token: JwtToken) =>
-      (claim: JwtClaim) =>
-        decode[TokenPayLoad](claim.content) match
-          case Right(payload) => IO(database.get(payload.user))
-          case Left(_)        => IO(None)
+  private val authUser: Kleisli[IO, Request[IO], Either[String, AuthUser]] = Kleisli { request =>
+    IO {
+      for
+        bearer  <- request.headers.get[Authorization].map(_.credentials).collect { case Credentials.Token(AuthScheme.Bearer, t) => t }.toRight("Missing bearer token")
+        claim   <- JwtCirce.decode(bearer, key, Seq(algo)).toEither.leftMap(_.getMessage)
+        payload <- decode[TokenPayLoad](claim.content).leftMap(_.getMessage)
+        user    <- database.get(payload.user).toRight("Unknown user")
+      yield user
+    }
+  }
 
-  private val middleware = JwtAuthMiddleware[IO, AuthUser](JwtAuth.hmac(key.toCharArray, List(algo)), authenticate)
+  private val onFailure: AuthedRoutes[String, IO] = Kleisli(req => OptionT.liftF(Forbidden(req.context)))
+
+  private val middleware = AuthMiddleware(authUser, onFailure)
 
   private val authedRoutes: AuthedRoutes[AuthUser, IO] = AuthedRoutes.of {
     case GET -> Root / "welcome" as user => Ok(s"Welcome, ${user.name}")

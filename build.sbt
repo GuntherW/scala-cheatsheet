@@ -256,7 +256,6 @@ lazy val http4s = project
       Library.http4sEmberServer,
       Library.http4sEmberClient,
       Library.http4sDsl,
-      Library.jwtHttp4s,
       Library.jwtScala,
       Library.jwtCirce,
       Library.pureConfig,
