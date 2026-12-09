@@ -27,7 +27,7 @@ object Version {
   val h2                      = "2.5.252"
   val http4s                  = "0.23.39"
   val jackson                 = "3.3.0"
-  val jwtScala                = "11.0.4"
+  val jwtScala                = "12.0.0"
   val jsonSchemaValidator     = "3.0.9"
   val jsoniter                = "2.45.0"
   val kafka                   = "4.4.0"
