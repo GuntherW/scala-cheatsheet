@@ -504,7 +504,7 @@ object Version:
   val xxhash                  = "1.15.0"
   val yaes                    = "0.21.0"
   val zio                     = "2.1.27"
-  val zioBlocks               = "0.0.57"
+  val zioBlocks               = "0.0.58"
   val zioJson                 = "1.1.3"
   val zioKafka                = "4.2.0"
   val zioHttp                 = "3.12.0"
