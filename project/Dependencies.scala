@@ -42,7 +42,7 @@ object Version {
   val monocle                 = "3.3.0"
   val neotype                 = "0.7.2"
   val oak                     = "2.8.0"
-  val openTelemetry           = "1.68.0"
+  val openTelemetry           = "1.69.0"
   val osLib                   = "0.11.10"
   val ox                      = "1.1.2"
   val pekko                   = "2.0.0"
