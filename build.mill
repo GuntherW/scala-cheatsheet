@@ -490,7 +490,7 @@ object Version:
   val scalasql                = "0.3.2"
   val scodec                  = "2.3.3"
   val skunk                   = "1.0.0"
-  val sttp                    = "4.1.5"
+  val sttp                    = "4.1.6"
   val sttpOAuth               = "0.18.0"
   val sttpOpenAi              = "0.3.10"
   val squants                 = "1.8.3"
