@@ -1,5 +1,5 @@
 //> using dep com.azure:azure-sdk-bom:1.3.10
-//> using dep com.azure:azure-identity:1.19.0
+//> using dep com.azure:azure-identity:1.19.1
 //> using dep com.azure:azure-storage-blob:12.37.2
 
 import com.azure.identity.*
