@@ -1,6 +1,6 @@
 //> using dep com.azure:azure-sdk-bom:1.3.10
 //> using dep com.azure:azure-identity:1.19.0
-//> using dep com.azure:azure-storage-blob:12.37.2
+//> using dep com.azure:azure-storage-blob:12.37.3
 
 import com.azure.identity.*
 import com.azure.storage.blob.*
