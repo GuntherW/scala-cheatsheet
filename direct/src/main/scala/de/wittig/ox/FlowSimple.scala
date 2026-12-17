@@ -13,9 +13,9 @@ def flowSimple(): Unit =
 //  demoZip
 //  demoMerge
 //  demoSupervised
-  demoMapPar
+  demoMapPar()
 
-  def demoBasics = Flow.fromValues(10, 3, 5, 12)
+  def demoBasics(): Unit = Flow.fromValues(10, 3, 5, 12)
     .map(_ + 1)
 //    .filter(_ % 2 == 0)
     .intersperse(1)
@@ -26,13 +26,13 @@ def flowSimple(): Unit =
     .runToList()
     .tap(println)
 
-  def demoZip = {
+  def demoZip(): Unit = {
     val loopingLetters = Flow.repeat('a' to 'z').mapConcat(identity)
     val numbers        = Flow.iterate(0)(_ + 1)
     loopingLetters.zip(numbers).take(30).runForeach(println)
   }
 
-  def demoMerge = {
+  def demoMerge(): Unit = {
     val f1 = Flow.tick(150.millis, "links")
     val f2 = Flow.tick(300.millis, "rechts")
     val f3 = Flow.tick(500.millis, 123)
@@ -46,7 +46,7 @@ def flowSimple(): Unit =
     .linesUtf8
     .map(_.toLowerCase.capitalize)
 
-  def demoMapPar = {
+  def demoMapPar(): Unit = {
     import sttp.client4.quick.*
     println("start")
     namesFlow
@@ -57,7 +57,7 @@ def flowSimple(): Unit =
   }
 
   // create channels & transform them using high-level operations
-  def demoSupervised = supervised {
+  def demoSupervised(): Unit = supervised {
     Flow.iterate(0)(_ + 1) // natural numbers
       .filter(_ % 2 == 0)
       .map(_ + 1)
