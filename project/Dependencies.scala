@@ -75,7 +75,7 @@ object Version {
   val zioBlocks               = "0.0.58"
   val zioJson                 = "1.1.3"
   val zioKafka                = "4.2.0"
-  val zioHttp                 = "3.12.0"
+  val zioHttp                 = "3.12.1"
   val zioPrelude              = "1.0.0-RC49"
   val zioSchema               = "1.9.2"
 
