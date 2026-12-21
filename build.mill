@@ -279,7 +279,6 @@ object kafka extends CommonSbtModule:
   def mvnDeps = Seq(
     Dependency.kafkaClients,
     Dependency.kafkaStreams,
-    Dependency.kafkaStreamsScala,
     Dependency.circeCore,
     Dependency.circeParser,
     Dependency.circeGeneric,
@@ -453,10 +452,10 @@ object Version:
   val gears                   = "0.3.1"
   val grpcNetty               = "1.86.0"
   val hash4j                  = "0.31.0"
-  val h2                      = "2.5.252"
+  val h2                      = "2.6.260"
   val http4s                  = "0.23.39"
   val jackson                 = "3.3.1"
-  val jwtScala                = "12.0.1"
+  val jwtScala                = "12.1.0"
   val jsonSchemaValidator     = "3.0.9"
   val jsoniter                = "2.45.0"
   val scalaJs                 = "1.23.0"
@@ -507,7 +506,7 @@ object Version:
   val zioBlocks               = "0.0.58"
   val zioJson                 = "1.1.3"
   val zioKafka                = "4.2.0"
-  val zioHttp                 = "3.12.0"
+  val zioHttp                 = "3.12.1"
   val zioPrelude              = "1.0.0-RC49"
   val zioSchema               = "1.9.2"
   val zioCli                  = "0.7.0"

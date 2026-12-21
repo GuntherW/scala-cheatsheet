@@ -5,6 +5,6 @@
 //> using dep org.llm4s::llm4s-agent-tools:1.1.0
 //> using dep org.llm4s::llm4s-openai-compatible:1.1.0
 //> using dep com.softwaremill.ox::core:1.1.3
-//> using dep ch.qos.logback:logback-classic:1.6.8
+//> using dep ch.qos.logback:logback-classic:1.6.10
 //> using resourceDir resources
 //> using javaOpt -Dlogback.configurationFile=logback.xml

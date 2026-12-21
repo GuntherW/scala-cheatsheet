@@ -3,10 +3,8 @@ package de.wittig.scala.pulsar
 import scala.annotation.tailrec
 import scala.util.{Failure, Success}
 import com.sksamuel.pulsar4s.*
-import com.sksamuel.pulsar4s.circe.*
 import de.wittig.scala.pulsar.PulsarConf.*
 import de.wittig.scala.pulsar.SensorDomain.SensorEvent
-import io.circe.generic.auto.*
 import org.apache.pulsar.client.api.{SubscriptionInitialPosition, SubscriptionType}
 
 @main

@@ -1,6 +1,8 @@
 package de.wittig.scala.pulsar
 
-import com.sksamuel.pulsar4s.*
+import com.sksamuel.pulsar4s.Topic
+import io.circe.generic.auto.*
+import org.apache.pulsar.client.api.Schema
 
 import java.util.UUID
 import scala.util.Random
@@ -8,6 +10,9 @@ import scala.util.Random
 object SensorDomain:
 
   case class SensorEvent(sensorId: String, status: String, startupTime: Long = startupTime, eventTime: Long, reading: Double)
+
+  object SensorEvent:
+    given Schema[SensorEvent] = CirceSchema[SensorEvent]
 
   private val startupTime = System.currentTimeMillis
   private val sensorIds   = List.fill(10)(UUID.randomUUID.toString)

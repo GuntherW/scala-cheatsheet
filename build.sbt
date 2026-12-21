@@ -440,7 +440,6 @@ lazy val kafka = project
     libraryDependencies ++= Seq(
       Library.kafkaClients,
       Library.kafkaStreams,
-      Library.kafkaStreamsScala,
       Library.circeCore,
       Library.circeParser,
       Library.circeGeneric,

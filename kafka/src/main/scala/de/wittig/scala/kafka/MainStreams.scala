@@ -5,67 +5,74 @@ import io.circe.generic.auto.*
 import io.circe.parser.*
 import io.circe.syntax.*
 import io.circe.{Decoder, Encoder}
-import org.apache.kafka.common.serialization.Serde
-import org.apache.kafka.streams.kstream.{GlobalKTable, JoinWindows}
-import org.apache.kafka.streams.scala.*
-import org.apache.kafka.streams.scala.ImplicitConversions.*
-import org.apache.kafka.streams.scala.kstream.{KStream, KTable}
-import org.apache.kafka.streams.scala.serialization.Serdes
-import org.apache.kafka.streams.{KafkaStreams, StreamsConfig}
+import org.apache.kafka.common.serialization.{Serde, Serdes}
+import org.apache.kafka.streams.kstream.{Consumed, GlobalKTable, JoinWindows, Joined, KStream, KTable, Produced, StreamJoined}
+import org.apache.kafka.streams.{KafkaStreams, StreamsBuilder, StreamsConfig}
 
+import java.nio.charset.StandardCharsets.UTF_8
 import java.time.Duration
 import java.time.temporal.ChronoUnit
 import java.util.Properties
+import scala.jdk.CollectionConverters.*
 
 /** https://www.youtube.com/watch?v=MYTFPTtOoLs&t=156s https://blog.rockthejvm.com/kafka-streams/
   */
 @main
 def kafkaStreams(): Unit =
 
-  given serde[A >: Null: Decoder: Encoder]: Serde[A] = {
-    val serializer   = (a: A) => a.asJson.noSpaces.getBytes()
-    val deserializer = (bs: Array[Byte]) => decode[A](new String(bs)).toOption
-    Serdes.fromFn[A](serializer, deserializer)
-  }
+  def jsonSerde[A >: Null: Decoder: Encoder]: Serde[A] =
+    Serdes.serdeFrom[A](
+      (_: String, a: A) => a.asJson.noSpaces.getBytes(UTF_8),
+      (_: String, bs: Array[Byte]) => decode[A](new String(bs, UTF_8)).toOption.orNull
+    )
+
+  val stringSerde       = Serdes.String()
+  val orderSerde        = jsonSerde[Order]
+  val discountSerde     = jsonSerde[Discount]
+  val paymentSerde      = jsonSerde[Payment]
+  val orderProfileSerde = jsonSerde[(Order, Profile)]
 
   val builder = new StreamsBuilder()
 
   // KTable - (compacted, distributed)
-  val userProfilesTable: KTable[UserId, Profile] = builder.table[UserId, Profile](DiscountProfilesByUserTable.value)
+  val userProfilesTable: KTable[UserId, Profile] = builder.table(DiscountProfilesByUserTable.value, Consumed.`with`(stringSerde, stringSerde))
 
   // GlobalKTable - (compacted, copied to all the nodes)
-  val discountProfilesGTable: GlobalKTable[Profile, Discount] = builder.globalTable[Profile, Discount](DiscountsTable.value)
+  val discountProfilesGTable: GlobalKTable[Profile, Discount] = builder.globalTable(DiscountsTable.value, Consumed.`with`(stringSerde, discountSerde))
 
   // KStream
-  val userOrdersStream: KStream[UserId, Order] = builder.stream[UserId, Order](OrdersByUserTopic.value)
-  val paymentsStream                           = builder.stream[OrderId, Payment](PaymentsTopic.value)
+  val userOrdersStream: KStream[UserId, Order]  = builder.stream(OrdersByUserTopic.value, Consumed.`with`(stringSerde, orderSerde))
+  val paymentsStream: KStream[OrderId, Payment] = builder.stream(PaymentsTopic.value, Consumed.`with`(stringSerde, paymentSerde))
 
   // KStream transformations
-  val expensiveOrders = userOrdersStream.filter((userId, order) => order.amount > 1000)
-  val listOfProducts  = userOrdersStream.mapValues(_.products)
-  val productStream   = userOrdersStream.flatMapValues(_.products)
+  val expensiveOrders = userOrdersStream.filter((_, order) => order.amount > 1000)
+  val listOfProducts  = userOrdersStream.mapValues[List[Product]](_.products)
+  val productStream   = userOrdersStream.flatMapValues[Product](_.products.asJava)
 
   // join
-  val ordersWithUserProfiles = userOrdersStream.join(userProfilesTable)((order, profile) => (order, profile))
-  ordersWithUserProfiles.to(DebugOrdersWithUserProfilesTopic.value)
-  val discountedOrdersStream = ordersWithUserProfiles.join(discountProfilesGTable)(
-    { case (userId, (order, profile)) => profile }, // key of the join, picked of the "left" stream
-    { case ((order, profile), discount) => order.copy(amount = order.amount - discount.amount) }
+  val ordersWithUserProfiles: KStream[UserId, (Order, Profile)] =
+    userOrdersStream.join[Profile, (Order, Profile)](userProfilesTable, (order, profile) => (order, profile), Joined.`with`(stringSerde, orderSerde, stringSerde))
+  ordersWithUserProfiles.to(DebugOrdersWithUserProfilesTopic.value, Produced.`with`(stringSerde, orderProfileSerde))
+  val discountedOrdersStream: KStream[UserId, Order]            = ordersWithUserProfiles.join[Profile, Discount, Order](
+    discountProfilesGTable,
+    (_, orderWithProfile) => orderWithProfile._2, // key of the join, picked of the "left" stream
+    (orderWithProfile, discount) => orderWithProfile._1.copy(amount = orderWithProfile._1.amount - discount.amount)
   )
-  discountedOrdersStream.to(DebugOrdersWithUserProfilesDiscountedTopic.value)
+  discountedOrdersStream.to(DebugOrdersWithUserProfilesDiscountedTopic.value, Produced.`with`(stringSerde, orderSerde))
 
   // pick another identifier
-  val ordersStream = discountedOrdersStream.selectKey((userId, order) => order.orderId)
-  ordersStream.to(DebugOrdersTopic.value)
+  val ordersStream: KStream[OrderId, Order] = discountedOrdersStream.selectKey[OrderId]((_, order) => order.orderId)
+  ordersStream.to(DebugOrdersTopic.value, Produced.`with`(stringSerde, orderSerde))
 
   // Join Window
   val joinWindow        = JoinWindows.ofTimeDifferenceWithNoGrace(Duration.of(5, ChronoUnit.MINUTES))
   val joinOrderPayments = (order: Order, payments: Payment) => if payments.status == "PAID" then Option(order) else Option.empty[Order]
-  val ordersPaid        = ordersStream.join[Payment, Option[Order]](paymentsStream)(joinOrderPayments, joinWindow)
-    .flatMapValues(maybeOrder => maybeOrder.toList)
+  val ordersPaid        = ordersStream
+    .join[Payment, Option[Order]](paymentsStream, (order, payment) => joinOrderPayments(order, payment), joinWindow, StreamJoined.`with`(stringSerde, orderSerde, paymentSerde))
+    .flatMapValues[Order](maybeOrder => maybeOrder.toList.asJava)
 
   // sink
-  ordersPaid.to(PaidOrdersTopic.value)
+  ordersPaid.to(PaidOrdersTopic.value, Produced.`with`(stringSerde, orderSerde))
 
   val topology = builder.build()
   println(topology.describe) // prints topology to console
@@ -73,7 +80,7 @@ def kafkaStreams(): Unit =
   val props = new Properties
   props.put(StreamsConfig.APPLICATION_ID_CONFIG, "orders-application")
   props.put(StreamsConfig.BOOTSTRAP_SERVERS_CONFIG, "localhost:9092")
-  props.put(StreamsConfig.DEFAULT_KEY_SERDE_CLASS_CONFIG, Serdes.stringSerde.getClass)
+  props.put(StreamsConfig.DEFAULT_KEY_SERDE_CLASS_CONFIG, stringSerde.getClass)
 
   val application = new KafkaStreams(topology, props)
   application.start()

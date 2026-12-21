@@ -1,10 +1,8 @@
 package de.wittig.scala.pulsar
 
 import com.sksamuel.pulsar4s.*
-import com.sksamuel.pulsar4s.circe.*
 import de.wittig.scala.pulsar.PulsarConf.*
 import de.wittig.scala.pulsar.SensorDomain.SensorEvent
-import io.circe.generic.auto.*
 
 import scala.concurrent.ExecutionContext.Implicits.global
 

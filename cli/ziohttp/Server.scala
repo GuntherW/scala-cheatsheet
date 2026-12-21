@@ -1,4 +1,4 @@
-//> using dep "dev.zio::zio-http:3.12.0"
+//> using dep "dev.zio::zio-http:3.12.1"
 
 import zio.*
 import zio.http.*
